@@ -1,7 +1,7 @@
 """
 Realiza o seed do banco de dados a partir de um CSV (/data/products.csv)
 """
-
+import asyncio
 import csv
 import logging
 
@@ -13,14 +13,14 @@ from src.models import Country, Manufacturer, Product, ProductCountry
 logger = logging.getLogger(__name__)
 
 
-def initial_seed():
+async def initial_seed():
     with open("./data/products.csv", "r", encoding="utf-8") as file:
         # Clean all records on the database
-        with Session() as s, s.begin():
-            s.execute(delete(ProductCountry))
-            s.execute(delete(Manufacturer))
-            s.execute(delete(Country))
-            s.execute(delete(Product))
+        async with Session() as s, s.begin():
+            await s.execute(delete(ProductCountry))
+            await s.execute(delete(Manufacturer))
+            await s.execute(delete(Country))
+            await s.execute(delete(Product))
 
         # Realiza a leitura dos dados como um dicionário. Usa a primeira linha como referência
         reader = csv.DictReader(file)
@@ -28,7 +28,7 @@ def initial_seed():
         all_countries: dict[str, Country] = {}
         manufacturers: dict[str, Manufacturer] = {}
 
-        with Session() as session, session.begin():
+        async with Session() as session, session.begin():
             for row in reader:
                 row["year"] = int(row["year"])
                 manufacturer_name = row.pop("manufacturer")
@@ -57,7 +57,7 @@ def initial_seed():
             session.add_all(products)
 
 
-def clean_database():
+async def clean_database():
     """Drop and create all tables. Useful for testing only."""
     Model.metadata.drop_all(engine_all_access)
     Model.metadata.create_all(engine_all_access)
@@ -65,4 +65,4 @@ def clean_database():
 
 if __name__ == "__main__":
     # clean_database()
-    initial_seed()
+    asyncio.run(initial_seed())

@@ -84,6 +84,15 @@ class Product(Model):
     def __repr__(self):
         return f"Product({self.id}, {self.name})"
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "manufacturer": self.manufacturer.to_dict(),
+            "year": self.year,
+            "cpu": self.cpu,
+            "countries": [c.to_dict() for c in self.countries]
+        }
 
 class Manufacturer(Model):
     __tablename__ = "manufacturers"
@@ -101,6 +110,11 @@ class Manufacturer(Model):
     def add_product(self, product: Product) -> None:
         self.products.append(product)
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name
+        }
 
 class Country(Model):
     __tablename__ = "countries"
@@ -115,6 +129,11 @@ class Country(Model):
     def __repr__(self):
         return f"Country({self.id}, {self.name})"
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name
+        }
 
 class Customer(Model):
     __tablename__ = "customers"
@@ -130,6 +149,13 @@ class Customer(Model):
     def __repr__(self):
         return f'Customer({self.id.hex}, "{self.name}")'
 
+    def to_dict(self):
+        return {
+            'id': self.id.hex,
+            'name': self.name,
+            'address': self.address,
+            'phone': self.phone,
+        }
 
 class Order(Model):
     __tablename__ = "orders"
@@ -140,13 +166,20 @@ class Order(Model):
     customer_id: so.Mapped[uuid.UUID] = so.mapped_column(sa.ForeignKey("customers.id"))
 
     customer: so.Mapped[Customer] = so.relationship(
-        back_populates="orders", lazy="raise", order_by=timestamp.desc()
+        back_populates="orders", lazy="raise"
     )
-    order_items: so.Mapped[list[OrderItem]] = so.relationship(back_populates="order")
+    order_items: so.Mapped[list[OrderItem]] = so.relationship(back_populates="order", lazy="selectin")
 
     def __repr__(self):
         return f"Order({self.id.hex})"
 
+    def to_dict(self):
+        return {
+            'id': self.id.hex,
+            'timestamp': self.timestamp.isoformat(),
+            'customer': self.customer.to_dict(),
+            'order_items': [item.to_dict() for item in self.order_items],
+        }
 
 class OrderItem(Model):
     __tablename__ = "orders_items"
@@ -164,7 +197,12 @@ class OrderItem(Model):
     def __repr__(self):
         return f"OrderItem(p_id: {self.product_id}, order_id: {self.order_id})"
 
-
+    def to_dict(self):
+        return {
+            'product': self.product.to_dict(),
+            'quantity': self.quantity,
+            'unit_price': self.unit_price,
+        }
 class ProductReview(Model):
     __tablename__ = "products_reviews"
 
