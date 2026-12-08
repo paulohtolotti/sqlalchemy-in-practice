@@ -2,6 +2,7 @@ import os
 
 from dotenv import load_dotenv
 from sqlalchemy import Engine, MetaData, create_engine
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 load_dotenv()
@@ -12,7 +13,7 @@ except KeyError as e:
     print(f"Error while fetching database url string: {e.with_traceback(traceback)}")
 
 
-engine_all_access: Engine = create_engine(DB_URL, echo=True, echo_pool=True)  # pyright: ignore [reportPossiblyUnboundVariable, reportGeneralTypeIssues]
+engine_all_access = create_async_engine(DB_URL, echo=False, echo_pool=True)  # pyright: ignore [reportPossiblyUnboundVariable, reportGeneralTypeIssues]
 
 
 class Model(DeclarativeBase):
@@ -28,4 +29,4 @@ class Model(DeclarativeBase):
 
 
 # Classe de sessão para ser usada em outros módulos
-Session = sessionmaker(engine_all_access)
+Session = async_sessionmaker(engine_all_access, expire_on_commit=False)

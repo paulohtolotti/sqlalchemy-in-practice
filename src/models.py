@@ -33,7 +33,19 @@ from sqlalchemy.types import DateTime
 
 from src.db import Model
 
-__all__ = ["Country", "Customer", "Manufacturer", "Order", "OrderItem", "Product"]
+__all__ = [
+    "BlogArticle",
+    "BlogAuthor",
+    "BlogSession",
+    "BlogUser",
+    "BlogView",
+    "Country",
+    "Customer",
+    "Manufacturer",
+    "Order",
+    "OrderItem",
+    "Product",
+]
 
 ProductCountry = sa.Table(
     "products_countries",
@@ -56,9 +68,9 @@ class Product(Model):
     )
 
     # Atributo virtual para facilitar a navegação
-    manufacturer: so.Mapped[Manufacturer] = so.relationship(back_populates="products")
+    manufacturer: so.Mapped[Manufacturer] = so.relationship(back_populates="products",  lazy='joined')
     countries: so.Mapped[list[Country]] = so.relationship(
-        secondary=ProductCountry, back_populates="products"
+        secondary=ProductCountry, back_populates="products", lazy='selectin'
     )
     order_items: so.WriteOnlyMapped[OrderItem] = so.relationship(back_populates="product")
     reviews: so.WriteOnlyMapped[ProductReview] = so.relationship(back_populates="product")
@@ -80,7 +92,7 @@ class Manufacturer(Model):
 
     # Atributo virtual para facilitar a navegação
     products: so.Mapped[list[Product]] = so.relationship(
-        cascade="all, delete-orphan", back_populates="manufacturer"
+        cascade="all, delete-orphan", back_populates="manufacturer", lazy='selectin'
     )  # Deleta produtos associados quando o fabricante é removido
 
     def __repr__(self):
@@ -97,7 +109,7 @@ class Country(Model):
 
     # Atributos virtuais
     products: so.Mapped[list[Product]] = so.relationship(
-        secondary=ProductCountry, back_populates="countries"
+        secondary=ProductCountry, back_populates="countries", lazy="selectin"
     )
 
     def __repr__(self):
@@ -114,7 +126,7 @@ class Customer(Model):
     orders: so.WriteOnlyMapped[Order] = so.relationship(back_populates="customer")
     reviews: so.WriteOnlyMapped[ProductReview] = so.relationship(back_populates="customer")
     blog_users: so.WriteOnlyMapped[BlogUser] = so.relationship(back_populates="customer")
-    
+
     def __repr__(self):
         return f'Customer({self.id.hex}, "{self.name}")'
 
@@ -146,8 +158,8 @@ class OrderItem(Model):
     unit_price: so.Mapped[decimal.Decimal] = so.mapped_column(sa.DECIMAL(10, 2))
     quantity: so.Mapped[int] = so.mapped_column(sa.Integer)
 
-    product: so.Mapped[Product] = so.relationship(back_populates="order_items")
-    order: so.Mapped[Order] = so.relationship(back_populates="order_items")
+    product: so.Mapped[Product] = so.relationship(back_populates="order_items", lazy="joined")
+    order: so.Mapped[Order] = so.relationship(back_populates="order_items", lazy="joined")
 
     def __repr__(self):
         return f"OrderItem(p_id: {self.product_id}, order_id: {self.order_id})"
@@ -165,8 +177,8 @@ class ProductReview(Model):
     )
     rating: so.Mapped[int] = so.mapped_column(sa.Integer)
     comment: so.Mapped[str | None] = so.mapped_column(sa.Text, nullable=True)
-    product: so.Mapped[Product] = so.relationship(back_populates="reviews")
-    customer: so.Mapped[Customer] = so.relationship(back_populates="reviews")
+    product: so.Mapped[Product] = so.relationship(back_populates="reviews", lazy="joined")
+    customer: so.Mapped[Customer] = so.relationship(back_populates="reviews", lazy="joined")
 
 
 class BlogAuthor(Model):
@@ -194,9 +206,10 @@ class BlogArticle(Model):
         sa.DateTime(timezone=False), default=datetime.datetime.now(tz=datetime.UTC), index=True
     )
 
-    product: so.Mapped[Product | None] = so.relationship(back_populates="articles")
-    author: so.Mapped[BlogAuthor] = so.relationship(back_populates="articles")
-    views: so.WriteOnlyMapped[BlogView] = so.relationship(back_populates="article")
+    product: so.Mapped[Product | None] = so.relationship(back_populates="articles", lazy="joined")
+    author: so.Mapped[BlogAuthor] = so.relationship(back_populates="articles", lazy="joined")
+    views: so.WriteOnlyMapped[BlogView] = so.relationship(back_populates="article", lazy="joined")
+
 
 class BlogUser(Model):
     __tablename__ = "blog_users"
@@ -204,22 +217,25 @@ class BlogUser(Model):
     customer_id: so.Mapped[uuid.UUID | None] = so.mapped_column(
         sa.ForeignKey("customers.id"), index=True, default=None
     )
-    
-    customer: so.Mapped[Customer | None] = so.relationship(back_populates="blog_users")
-    sessions: so.Mapped[BlogSession] = so.relationship(back_populates="user")
-    
+
+    customer: so.Mapped[Customer | None] = so.relationship(back_populates="blog_users", lazy="joined")
+    sessions: so.WriteOnlyMapped[BlogSession] = so.relationship(back_populates="user")
+
     def __repr__(self):
         return f"BlogUser({self.id.hex})"
-    
+
+
 class BlogSession(Model):
     __tablename__ = "blog_sessions"
     id: so.Mapped[uuid.UUID] = so.mapped_column(default=uuid.uuid4, primary_key=True)
     user_id: so.Mapped[uuid.UUID] = so.mapped_column(sa.ForeignKey("blog_users.id"), index=True)
-    
+
     user: so.Mapped[BlogUser] = so.relationship(back_populates="sessions")
     views: so.WriteOnlyMapped[BlogView] = so.relationship(back_populates="session")
+
     def __repr__(self):
         return f"BlogSession({self.id.hex})"
+
 
 class BlogView(Model):
     __tablename__ = "blog_views"
@@ -230,5 +246,5 @@ class BlogView(Model):
     timestamp: so.Mapped[datetime.datetime] = so.mapped_column(
         sa.DateTime(timezone=False), default=datetime.datetime.now(tz=datetime.UTC), index=True
     )
-    session: so.Mapped[BlogSession] = so.relationship(back_populates="views")
-    article: so.Mapped[BlogArticle] = so.relationship(back_populates="views")
+    session: so.Mapped[BlogSession] = so.relationship(back_populates="views", lazy="joined")
+    article: so.Mapped[BlogArticle] = so.relationship(back_populates="views", lazy="joined")
